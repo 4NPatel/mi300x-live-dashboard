@@ -11,8 +11,8 @@
   <style>
     :root {
       --bg-base: #05070c;
-      --glass-bg: rgba(11, 16, 28, 0.72);
-      --glass-bg-strong: rgba(13, 19, 34, 0.88);
+      --glass-bg: rgba(10, 15, 27, 0.88);
+      --glass-bg-strong: rgba(11, 17, 30, 0.93);
       --border-subtle: rgba(148, 163, 184, 0.14);
       --border-glow: rgba(0, 229, 255, 0.35);
       --text-primary: #f1f5f9;
@@ -58,7 +58,7 @@
       z-index: -2;
       background:
         linear-gradient(180deg, rgba(5, 7, 12, 0.72) 0%, rgba(5, 7, 12, 0.84) 55%, rgba(5, 7, 12, 0.94) 100%);
-      backdrop-filter: blur(2px);
+      
     }
 
     #silicon-canvas {
@@ -82,7 +82,7 @@
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.11);
       background: var(--glass-bg-strong);
-      backdrop-filter: blur(20px);
+      
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       margin-bottom: 20px;
       display: grid;
@@ -125,7 +125,7 @@
       border-radius: 50%;
       background: var(--accent-emerald);
       box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.8);
-      animation: pulse 2s infinite;
+      /* static for low GPU */
     }
     .pulse-dot.stale { background: var(--accent-amber); }
     .pulse-dot.error { background: var(--accent-crimson); }
@@ -186,7 +186,7 @@
 
     .card {
       background: var(--glass-bg);
-      backdrop-filter: blur(18px);
+      
       border: 1px solid var(--border-subtle);
       border-radius: 16px;
       padding: 18px 20px;
@@ -318,7 +318,7 @@
 
     .flow-line {
       stroke-dasharray: 8 6;
-      animation: dashFlow 1.4s linear infinite;
+      /* static for low GPU */
     }
     @keyframes dashFlow {
       to { stroke-dashoffset: -28; }
@@ -428,7 +428,7 @@
       width: min(540px, 95vw);
       height: 100vh;
       background: rgba(8, 12, 24, 0.96);
-      backdrop-filter: blur(24px);
+      
       border-left: 1px solid rgba(0, 229, 255, 0.25);
       z-index: 50;
       padding: 24px;
@@ -804,7 +804,7 @@
           ctx.lineTo(p.x - Math.sign(p.vx) * p.len, p.y);
           ctx.stroke();
         }
-        requestAnimationFrame(frame);
+        // static single-frame grid (0% idle GPU)
       }
       frame();
     })();
