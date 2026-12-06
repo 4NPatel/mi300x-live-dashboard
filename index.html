@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMD MI300X | 16-Way MRT STT-RAM L3 TLB Live Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #05070c;
+      --glass-bg: rgba(11, 16, 28, 0.72);
+      --glass-bg-strong: rgba(13, 19, 34, 0.88);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-glow: rgba(0, 229, 255, 0.35);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-crimson: #ff3358;
+      --accent-cyan: #00e5ff;
+      --accent-amber: #ffb020;
+      --accent-emerald: #10b981;
+      --accent-violet: #a78bfa;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Multi-Layer High-Graphics Silicon Backdrop */
+    .bg-layer-img {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255, 51, 88, 0.16), transparent 44%),
+        radial-gradient(circle at 84% 18%, rgba(0, 229, 255, 0.14), transparent 46%),
+        radial-gradient(circle at 50% 95%, rgba(167, 139, 250, 0.12), transparent 50%),
+        url("./assets/bg-silicon.png") center/cover no-repeat fixed,
+        linear-gradient(160deg, #04060b 0%, #0a0f1d 55%, #05070c 100%);
+      filter: saturate(1.15) contrast(1.08);
+    }
+
+    .bg-layer-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        linear-gradient(180deg, rgba(5, 7, 12, 0.72) 0%, rgba(5, 7, 12, 0.84) 55%, rgba(5, 7, 12, 0.94) 100%);
+      backdrop-filter: blur(2px);
+    }
+
+    #silicon-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 20px 22px 64px;
+    }
+
+    /* Hero Command Banner */
+    .hero {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      min-height: 215px;
+    }
+
+    .hero-content {
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 2;
+    }
+
+    .hero-visual {
+      position: relative;
+      min-height: 200px;
+      background:
+        linear-gradient(90deg, rgba(11, 16, 28, 1) 0%, rgba(11, 16, 28, 0.35) 38%, rgba(11, 16, 28, 0.15) 100%),
+        url("./assets/hero-mi300x.png") center/cover no-repeat,
+        radial-gradient(circle at 60% 50%, rgba(0, 229, 255, 0.2), rgba(255, 51, 88, 0.12) 60%, transparent 100%);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 10px;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.8);
+      animation: pulse 2s infinite;
+    }
+    .pulse-dot.stale { background: var(--accent-amber); }
+    .pulse-dot.error { background: var(--accent-crimson); }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); }
+      70% { box-shadow: 0 0 0 11px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .hero h1 {
+      font-size: clamp(22px, 2.5vw, 32px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      background: linear-gradient(120deg, #ffffff 30%, #a5f3fc 75%, #fda4af 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .hero-sub {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      max-width: 660px;
+      line-height: 1.5;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+    .pill strong { color: var(--accent-cyan); font-weight: 600; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .card:hover { border-color: rgba(0, 229, 255, 0.28); }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .kpi-sub {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .bar-track {
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.16);
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+
+    /* Architectural Pipeline Panel + Charts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .grid-equal {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-badge {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(0, 229, 255, 0.12);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 310px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(255, 51, 88, 0.22));
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.35);
+    }
+
+    /* Interactive MI300X Pipeline SVG */
+    .arch-diagram {
+      width: 100%;
+      background: rgba(4, 8, 17, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .flow-line {
+      stroke-dasharray: 8 6;
+      animation: dashFlow 1.4s linear infinite;
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -28; }
+    }
+
+    /* 16-Way Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(6, 10, 20, 0.65);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      background: rgba(15, 23, 42, 0.85);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    tbody tr:hover { background: rgba(0, 229, 255, 0.07); }
+    tbody tr.selected-row { background: rgba(0, 229, 255, 0.12); }
+
+    tbody td {
+      padding: 11px 14px;
+      font-family: var(--mono);
+      vertical-align: middle;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tag-running { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .tag-done { background: rgba(0, 229, 255, 0.16); color: #38bdf8; border: 1px solid rgba(0, 229, 255, 0.35); }
+    .tag-error { background: rgba(255, 51, 88, 0.2); color: #fb7185; border: 1px solid rgba(255, 51, 88, 0.45); }
+    .tag-other { background: rgba(255, 176, 32, 0.16); color: #fbbf24; border: 1px solid rgba(255, 176, 32, 0.35); }
+
+    .cfg-sram { color: #fb7185; font-weight: 600; }
+    .cfg-uniform { color: #a78bfa; font-weight: 600; }
+    .cfg-mrt_100us { color: #38bdf8; font-weight: 600; }
+    .cfg-mrt_45ms { color: #34d399; font-weight: 600; }
+
+    .phase-chip {
+      font-family: var(--sans);
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text-primary);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .phase-thrash {
+      background: rgba(255, 51, 88, 0.16);
+      color: #fda4af;
+      border-color: rgba(255, 51, 88, 0.4);
+    }
+    .phase-dma {
+      background: rgba(255, 176, 32, 0.14);
+      color: #fcd34d;
+      border-color: rgba(255, 176, 32, 0.35);
+    }
+    .phase-hit {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.32);
+    }
+
+    /* Live Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: -560px;
+      width: min(540px, 95vw);
+      height: 100vh;
+      background: rgba(8, 12, 24, 0.96);
+      backdrop-filter: blur(24px);
+      border-left: 1px solid rgba(0, 229, 255, 0.25);
+      z-index: 50;
+      padding: 24px;
+      overflow-y: auto;
+      transition: right 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: -20px 0 60px rgba(0, 0, 0, 0.75);
+    }
+    .drawer.open { right: 0; }
+
+    .drawer-close {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--border-subtle);
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .log-terminal {
+      background: #03050a;
+      border: 1px solid rgba(0, 229, 255, 0.2);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      max-height: 340px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .mini-stat {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .mini-stat span { display: block; font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; }
+    .mini-stat strong { font-family: var(--mono); font-size: 15px; color: #fff; }
+
+    @media (max-width: 1200px) {
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+      .grid-2, .grid-equal { grid-template-columns: 1fr; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-visual { min-height: 140px; }
+    }
+    @media (max-width: 680px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .container { padding: 12px 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-layer-img"></div>
+  <div class="bg-layer-vignette"></div>
+  <canvas id="silicon-canvas"></canvas>
+
+  <div class="container">
+    <!-- Hero Command Header -->
+    <section class="hero">
+      <div class="hero-content">
+        <div>
+          <div class="eyebrow">
+            <span id="live-dot" class="pulse-dot"></span>
+            <span id="live-status-text">CONNECTING TO MI300X TELEMETRY BUS...</span>
+          </div>
+          <h1>MI300X 16-Way L3 TLB Research Telemetry</h1>
+          <p class="hero-sub">
+            Real-time microarchitectural observability across <strong>ATAX</strong> &amp; <strong>BiCG</strong> (64 KB &amp; 2 MB pages) comparing Iso-Area 256-Entry SRAM, Uniform 10-Year STT-RAM, and Dual-Zone MRT STT-RAM (100 &mu;s vs. 45 ms reset).
+          </p>
+        </div>
+        <div class="hero-meta">
+          <div class="pill">Host: <strong id="meta-host">—</strong></div>
+          <div class="pill">Last Sync: <strong id="meta-sync">—</strong></div>
+          <div class="pill">Source: <strong id="meta-src">—</strong></div>
+          <div class="pill">Next Poll: <strong id="meta-countdown">15s</strong></div>
+        </div>
+      </div>
+      <div class="hero-visual"></div>
+    </section>
+
+    <!-- Host & Fleet KPIs -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Active Simulations</div>
+        <div class="kpi-value" id="kpi-running">— / 16</div>
+        <div class="kpi-sub" id="kpi-done">0 done &middot; 0 errors</div>
+        <div class="bar-track"><div class="bar-fill" id="bar-running" style="width:0%;background:linear-gradient(90deg,#10b981,#00e5ff)"></div></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">CPU Saturation</div>
+        <div class="kpi-value" id="kpi-cpu">—%</div>
+        <div class="kpi-sub" id="kpi-load">Load — / — CPUs</div>
+        <div class="bar-track"><div class="bar-fill" id="bar-cpu" style="width:0%;background:linear-gradient(90deg,#00e5ff,#a78bfa)"></div></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Host RAM &amp; Sim RSS</div>
+        <div class="kpi-value" id="kpi-ram">— GiB</div>
+        <div class="kpi-sub" id="kpi-rss">Sim RSS: — GiB</div>
+        <div class="bar-track"><div class="bar-fill" id="bar-ram" style="width:0%;background:linear-gradient(90deg,#38bdf8,#fbbf24)"></div></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Storage Headroom</div>
+        <div class="kpi-value" id="kpi-disk">— GB</div>
+        <div class="kpi-sub" id="kpi-logs">Sim Logs: — MB</div>
+        <div class="bar-track"><div class="bar-fill" id="bar-disk" style="width:0%;background:linear-gradient(90deg,#fbbf24,#ff3358)"></div></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">64KB Lead VTime</div>
+        <div class="kpi-value" id="kpi-v64">— ms</div>
+        <div class="kpi-sub" id="kpi-v64-sub">MRT 45ms gate: —%</div>
+        <div class="bar-track"><div class="bar-fill" id="bar-v64" style="width:0%;background:linear-gradient(90deg,#ff3358,#ffb020)"></div></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">2MB DMA Progress</div>
+        <div class="kpi-value" id="kpi-v2m">— ms</div>
+        <div class="kpi-sub" id="kpi-v2m-sub">Est. Kernel Entry ~6.5 ms</div>
+        <div class="bar-track"><div class="bar-fill" id="bar-v2m" style="width:0%;background:linear-gradient(90deg,#a78bfa,#00e5ff)"></div></div>
+      </div>
+    </section>
+
+    <!-- Row 1: VTime Trajectory + Live Architectural Hardware Flow -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="panel-header">
+          <div class="panel-title">Live Virtual Time Trajectory <span class="panel-badge">Akita RTM /api/now</span></div>
+          <div class="seg-group" id="traj-filter">
+            <button class="seg-btn active" data-mode="64kb">64 KB Suite</button>
+            <button class="seg-btn" data-mode="2mb">2 MB Suite</button>
+          </div>
+        </div>
+        <div id="chart-vtime" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="panel-header">
+          <div class="panel-title">Under-the-Hood MI300X TLB Hierarchy <span class="panel-badge" id="arch-focus-badge">64kb/atax/sram</span></div>
+        </div>
+        <div class="arch-diagram">
+          <svg viewBox="0 0 560 278" width="100%" height="278" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="gCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.9" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.3" />
+              </linearGradient>
+              <linearGradient id="gCrim" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ff3358" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#ffb020" stop-opacity="0.4" />
+              </linearGradient>
+            </defs>
+
+            <!-- 8 XCD Compute Block -->
+            <rect x="14" y="18" width="142" height="106" rx="12" fill="#0d1528" stroke="#38bdf8" stroke-opacity="0.5" />
+            <text x="26" y="42" fill="#38bdf8" font-family="JetBrains Mono" font-size="11" font-weight="700">8 XCDs / 304 CUs</text>
+            <text x="26" y="61" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">CDNA3 Wavefronts</text>
+            <text x="26" y="80" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">L1V TLB (32-ent)</text>
+            <text x="26" y="99" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">L2 TLB (128-ent)</text>
+            <text x="26" y="114" fill="#10b981" font-family="JetBrains Mono" font-size="9.5" id="svg-vtime">VTime: — ms</text>
+
+            <!-- Bus to L3 TLB -->
+            <line x1="156" y1="71" x2="206" y2="71" stroke="#00e5ff" stroke-width="2.5" class="flow-line" />
+
+            <!-- Shared 4-Bank L3 TLB -->
+            <rect x="206" y="12" width="188" height="130" rx="14" fill="#111930" stroke="#ff3358" stroke-width="1.6" id="svg-l3-box" />
+            <text x="219" y="34" fill="#ffffff" font-family="JetBrains Mono" font-size="11.5" font-weight="700" id="svg-l3-title">4-Bank Shared L3 TLB</text>
+            <text x="219" y="52" fill="#fda4af" font-family="JetBrains Mono" font-size="10" id="svg-l3-spec">Capacity: — entries</text>
+            <rect x="219" y="63" width="76" height="34" rx="7" fill="rgba(0,229,255,0.12)" stroke="#00e5ff" stroke-opacity="0.45" />
+            <text x="227" y="79" fill="#38bdf8" font-family="JetBrains Mono" font-size="9.5" font-weight="600">Zone 0 (16c)</text>
+            <text x="227" y="92" fill="#cbd5e1" font-family="JetBrains Mono" font-size="9" id="svg-z0">45ms ret</text>
+            <rect x="304" y="63" width="78" height="34" rx="7" fill="rgba(167,139,250,0.14)" stroke="#a78bfa" stroke-opacity="0.45" />
+            <text x="312" y="79" fill="#c4b5fd" font-family="JetBrains Mono" font-size="9.5" font-weight="600">Zone 1 (27c)</text>
+            <text x="312" y="92" fill="#cbd5e1" font-family="JetBrains Mono" font-size="9" id="svg-z1">10yr ret</text>
+            <text x="219" y="116" fill="#fbbf24" font-family="JetBrains Mono" font-size="10" id="svg-fills">Est. Fills: —</text>
+            <text x="219" y="132" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5" id="svg-lat">Last Write Lat: —</text>
+
+            <!-- Bus to HBM3 / Page Walker -->
+            <line x1="394" y1="71" x2="432" y2="71" stroke="#ff3358" stroke-width="2.5" class="flow-line" id="svg-miss-bus" />
+
+            <!-- HBM3 & Page Table Walker -->
+            <rect x="432" y="18" width="114" height="106" rx="12" fill="#0d1528" stroke="#ffb020" stroke-opacity="0.55" />
+            <text x="444" y="42" fill="#fbbf24" font-family="JetBrains Mono" font-size="11" font-weight="700">HBM3 + PTW</text>
+            <text x="444" y="61" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">192 GB Stack</text>
+            <text x="444" y="80" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5" id="svg-page-sz">Page: 64 KB</text>
+            <text x="444" y="99" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5" id="svg-rss">RSS: — GiB</text>
+            <text x="444" y="115" fill="#fda4af" font-family="JetBrains Mono" font-size="9" id="svg-phase-short">—</text>
+
+            <!-- Live Phase Narrative Bar -->
+            <rect x="14" y="164" width="532" height="102" rx="12" fill="rgba(15,23,42,0.75)" stroke="rgba(148,163,184,0.18)" />
+            <text x="28" y="187" fill="#00e5ff" font-family="JetBrains Mono" font-size="10.5" font-weight="700">UNDER-THE-HOOD ARCHITECTURAL DIAGNOSIS (CLICK ANY ROW BELOW TO INSPECT)</text>
+            <text x="28" y="210" fill="#f1f5f9" font-family="Inter" font-size="12" id="svg-diag-1">Select any of the 16 simulations to inspect real-time L3 TLB fill pressure &amp; retention status.</text>
+            <text x="28" y="231" fill="#94a3b8" font-family="Inter" font-size="11.5" id="svg-diag-2">64 KB SRAM (256-entry) continuously thrashes on 400-page working sets, whereas 512-entry STT-RAM locks ~100% hits.</text>
+            <text x="28" y="252" fill="#34d399" font-family="JetBrains Mono" font-size="10.5" id="svg-diag-3">MRT 45ms Retention Progress: —</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 2: Thrashing / Log Growth & Simulation Velocity Charts -->
+    <section class="grid-equal">
+      <div class="card">
+        <div class="panel-header">
+          <div class="panel-title">L3 TLB Thrashing Footprint (Log Size MB &amp; Est. Fills) <span class="panel-badge">Capacity Proof</span></div>
+        </div>
+        <div id="chart-thrash" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="panel-header">
+          <div class="panel-title">Simulation Throughput (ms/hr) &amp; Memory RSS (GiB) <span class="panel-badge">16-Way Fleet</span></div>
+        </div>
+        <div id="chart-vel" class="chart-box"></div>
+      </div>
+    </section>
+
+    <!-- Row 3: Master 16-Way Live Telemetry Matrix -->
+    <section class="card" style="margin-bottom:20px;">
+      <div class="panel-header">
+        <div class="panel-title">16-Way Simulation Control Matrix <span class="panel-badge">Click row for live log tail</span></div>
+        <div class="seg-group" id="table-filter">
+          <button class="seg-btn active" data-filter="all">All (16)</button>
+          <button class="seg-btn" data-filter="64kb">64 KB</button>
+          <button class="seg-btn" data-filter="2mb">2 MB</button>
+          <button class="seg-btn" data-filter="atax">ATAX</button>
+          <button class="seg-btn" data-filter="bicg">BiCG</button>
+          <button class="seg-btn" data-filter="sram">SRAM</button>
+          <button class="seg-btn" data-filter="mrt">MRT</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>State</th>
+              <th>Under-the-Hood Phase</th>
+              <th>VTime (ms)</th>
+              <th>Rate (ms/hr)</th>
+              <th>Est. Fills / Steers</th>
+              <th>Log MB (MB/hr)</th>
+              <th>CPU / RSS</th>
+              <th>Elapsed</th>
+            </tr>
+          </thead>
+          <tbody id="jobs-tbody">
+            <tr><td colspan="9" style="text-align:center;color:#64748b;padding:28px;">Awaiting first telemetry packet...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Row 4: Completed Publication Comparison Table (Auto-populates as jobs finish) -->
+    <section class="card" id="completed-section" style="display:none;">
+      <div class="panel-header">
+        <div class="panel-title">Completed Runs &mdash; Final SQLite &amp; L3 TLB Telemetry Comparison <span class="panel-badge">Paper Ready</span></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Kernel Time (ms)</th>
+              <th>Zone Writes (Z0 / Z1)</th>
+              <th>Total Write Cycles</th>
+              <th>Migrations (Z0 Swap / Z1)</th>
+              <th>Retention Failures</th>
+              <th>Bank Stalls (R / W)</th>
+            </tr>
+          </thead>
+          <tbody id="done-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Slide-over Under-the-Hood Log Inspector Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer" id="job-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--accent-cyan);text-transform:uppercase;">Live Process Inspector</div>
+        <h2 id="drawer-title" style="font-size:20px;font-weight:800;margin-top:2px;">—</h2>
+      </div>
+      <button class="drawer-close" id="drawer-close">&times;</button>
+    </div>
+    <div id="drawer-phase-badge" style="margin-bottom:12px;"></div>
+    <div class="mini-grid" id="drawer-stats"></div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--text-secondary);text-transform:uppercase;margin-bottom:8px;">
+      Latest Raw Microarchitectural Log Tail
+    </div>
+    <pre class="log-terminal" id="drawer-logs">No log lines yet.</pre>
+  </aside>
+
+  <script>
+    const GH_USER = "4NPatel";
+    const GH_REPO = "mi300x-live-dashboard";
+    const REMOTE_TELEMETRY_URL = `https://raw.githubusercontent.com/${GH_USER}/${GH_REPO}/telemetry/telemetry.json`;
+    const LOCAL_TELEMETRY_URL = "./data/telemetry.json";
+
+    const CFG_COLORS = {
+      sram: "#ff3358",
+      uniform: "#a78bfa",
+      mrt_100us: "#00e5ff",
+      mrt_45ms: "#10b981",
+    };
+
+    let latestData = null;
+    let trajMode = "64kb";
+    let tableFilter = "all";
+    let focusedJobId = "64kb/atax/sram";
+    let countdown = 15;
+
+    const chartVtime = echarts.init(document.getElementById("chart-vtime"));
+    const chartThrash = echarts.init(document.getElementById("chart-thrash"));
+    const chartVel = echarts.init(document.getElementById("chart-vel"));
+
+    window.addEventListener("resize", () => {
+      chartVtime.resize();
+      chartThrash.resize();
+      chartVel.resize();
+    });
+
+    // Procedural Optical Silicon Trace Canvas Overlay
+    (function initSiliconCanvas() {
+      const canvas = document.getElementById("silicon-canvas");
+      const ctx = canvas.getContext("2d");
+      let w, h, pulses = [];
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        pulses = Array.from({ length: 34 }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() > 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.8),
+          vy: 0,
+          len: 45 + Math.random() * 90,
+          color: Math.random() > 0.35 ? "rgba(0,229,255,0.32)" : "rgba(255,51,88,0.28)",
+        }));
+      }
+      resize();
+      window.addEventListener("resize", resize);
+      function frame() {
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = "rgba(148,163,184,0.035)";
+        ctx.lineWidth = 1;
+        const step = 64;
+        for (let x = 0; x < w; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        for (const p of pulses) {
+          p.x += p.vx;
+          if (p.x > w + 120) p.x = -120;
+          if (p.x < -120) p.x = w + 120;
+          const grad = ctx.createLinearGradient(p.x, p.y, p.x - Math.sign(p.vx) * p.len, p.y);
+          grad.addColorStop(0, p.color);
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - Math.sign(p.vx) * p.len, p.y);
+          ctx.stroke();
+        }
+        requestAnimationFrame(frame);
+      }
+      frame();
+    })();
+
+    async function fetchTelemetry() {
+      const bust = "?t=" + Date.now();
+      const isLocal = !location.hostname.endsWith("github.io");
+      const urls = isLocal
+        ? [LOCAL_TELEMETRY_URL + bust, REMOTE_TELEMETRY_URL + bust]
+        : [REMOTE_TELEMETRY_URL + bust, LOCAL_TELEMETRY_URL + bust];
+
+      for (const u of urls) {
+        try {
+          const res = await fetch(u, { cache: "no-store" });
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data && data.jobs) {
+            latestData = data;
+            document.getElementById("meta-src").textContent = u.includes("githubusercontent") ? "GitHub Live CDN" : "Local Workstation";
+            renderAll(data);
+            return;
+          }
+        } catch (_) {}
+      }
+      document.getElementById("live-dot").className = "pulse-dot error";
+      document.getElementById("live-status-text").textContent = "WAITING FOR FIRST TELEMETRY PUSH...";
+    }
+
+    function fmtNum(n) {
+      if (n === null || n === undefined) return "—";
+      return Number(n).toLocaleString();
+    }
+
+    function renderAll(data) {
+      const { host, summary, jobs, history } = data;
+      const dot = document.getElementById("live-dot");
+      const ageSec = Math.max(0, Math.round((Date.now() - Date.parse(data.updated_utc)) / 1000));
+      if (summary.errors > 0) {
+        dot.className = "pulse-dot error";
+        document.getElementById("live-status-text").textContent = `ALERT: ${summary.errors} SIMULATION ERROR(S) DETECTED`;
+      } else if (ageSec > 180) {
+        dot.className = "pulse-dot stale";
+        document.getElementById("live-status-text").textContent = `LAST TELEMETRY SYNC ${Math.round(ageSec / 60)}m AGO`;
+      } else {
+        dot.className = "pulse-dot";
+        document.getElementById("live-status-text").textContent = `LIVE STREAM ACTIVE \u2022 ${summary.running}/16 SIMULATIONS EXECUTING`;
+      }
+
+      document.getElementById("meta-host").textContent = host.hostname;
+      document.getElementById("meta-sync").textContent = data.updated_local;
+
+      // KPIs
+      document.getElementById("kpi-running").textContent = `${summary.running} / ${summary.total}`;
+      document.getElementById("kpi-done").textContent = `${summary.done} done \u00b7 ${summary.errors} errors`;
+      document.getElementById("bar-running").style.width = `${((summary.running + summary.done) / 16) * 100}%`;
+
+      document.getElementById("kpi-cpu").textContent = `${Math.round(summary.total_cpu_pct)}%`;
+      document.getElementById("kpi-load").textContent = `Load ${host.load_1m}/${host.load_5m} (${host.cpu_count} CPUs)`;
+      document.getElementById("bar-cpu").style.width = `${Math.min(100, (host.load_1m / host.cpu_count) * 100)}%`;
+
+      document.getElementById("kpi-ram").textContent = `${host.ram_used_gib} / ${host.ram_total_gib}G`;
+      document.getElementById("kpi-rss").textContent = `16-Sim RSS: ${summary.total_rss_gib} GiB`;
+      document.getElementById("bar-ram").style.width = `${Math.min(100, (host.ram_used_gib / Math.max(host.ram_total_gib, 1)) * 100)}%`;
+
+      document.getElementById("kpi-disk").textContent = `${host.disk_free_gb} GB Free`;
+      document.getElementById("kpi-logs").textContent = `Sim Logs: ${summary.total_log_mb} MB (${host.disk_pct}% used)`;
+      document.getElementById("bar-disk").style.width = `${host.disk_pct}%`;
+
+      const jobs64 = jobs.filter(j => j.ps === "64kb" && j.vtime_ms !== null);
+      const jobs2m = jobs.filter(j => j.ps === "2mb" && j.vtime_ms !== null);
+      const mrt64 = jobs.filter(j => j.ps === "64kb" && j.cfg.startsWith("mrt") && j.vtime_ms !== null);
+
+      const max64 = jobs64.length ? Math.max(...jobs64.map(j => j.vtime_ms)) : 0;
+      const avgMrt64 = mrt64.length ? mrt64.reduce((a, b) => a + b.vtime_ms, 0) / mrt64.length : 0;
+      const avg2m = jobs2m.length ? jobs2m.reduce((a, b) => a + b.vtime_ms, 0) / jobs2m.length : 0;
+
+      document.getElementById("kpi-v64").textContent = `${max64.toFixed(2)} ms`;
+      const retPct = Math.min(100, (avgMrt64 / 45.0) * 100);
+      document.getElementById("kpi-v64-sub").textContent = `MRT avg ${avgMrt64.toFixed(2)}ms (${retPct.toFixed(0)}% of 45ms)`;
+      document.getElementById("bar-v64").style.width = `${retPct}%`;
+
+      document.getElementById("kpi-v2m").textContent = `${avg2m.toFixed(2)} ms`;
+      const dmaPct = Math.min(100, (avg2m / 6.5) * 100);
+      document.getElementById("kpi-v2m-sub").textContent = avg2m >= 6.5 ? "Kernels Executing!" : `${dmaPct.toFixed(0)}% of ~6.5ms H2D DMA`;
+      document.getElementById("bar-v2m").style.width = `${dmaPct}%`;
+
+      renderVTimeChart(jobs, history);
+      renderThrashChart(jobs);
+      renderVelChart(jobs);
+      renderTable(jobs);
+      renderCompletedTable(jobs);
+
+      const focused = jobs.find(j => j.id === focusedJobId) || jobs[0];
+      if (focused) updateArchDiagram(focused);
+    }
+
+    function renderVTimeChart(jobs, history) {
+      const subset = jobs.filter(j => j.ps === trajMode);
+      const times = history.map(h => h.t.slice(11, 19));
+      const series = subset.map(j => ({
+        name: `${j.bench}/${j.cfg}`,
+        type: "line",
+        smooth: true,
+        showSymbol: history.length < 5,
+        lineStyle: {
+          width: j.cfg === "sram" ? 2.8 : 2,
+          type: j.bench === "bicg" ? "dashed" : "solid",
+          color: CFG_COLORS[j.cfg],
+        },
+        itemStyle: { color: CFG_COLORS[j.cfg] },
+        data: history.map(h => h.v[j.id] ?? null),
+      }));
+
+      chartVtime.setOption({
+        backgroundColor: "transparent",
+        tooltip: { trigger: "axis", backgroundColor: "rgba(9,13,24,0.95)", borderColor: "#1e293b", textStyle: { color: "#f1f5f9", fontFamily: "JetBrains Mono", fontSize: 11 } },
+        legend: { bottom: 0, textStyle: { color: "#94a3b8", fontSize: 10.5, fontFamily: "JetBrains Mono" } },
+        grid: { top: 20, left: 52, right: 20, bottom: 54 },
+        xAxis: { type: "category", data: times, axisLabel: { color: "#64748b", fontFamily: "JetBrains Mono", fontSize: 10 }, axisLine: { lineStyle: { color: "#1e293b" } } },
+        yAxis: { type: "value", name: "VTime (ms)", nameTextStyle: { color: "#64748b", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(148,163,184,0.08)" } }, axisLabel: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 10 } },
+        series,
+      }, true);
+    }
+
+    function renderThrashChart(jobs) {
+      const j64 = jobs.filter(j => j.ps === "64kb");
+      chartThrash.setOption({
+        backgroundColor: "transparent",
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, backgroundColor: "rgba(9,13,24,0.95)", borderColor: "#1e293b", textStyle: { color: "#f1f5f9", fontFamily: "JetBrains Mono", fontSize: 11 } },
+        grid: { top: 24, left: 54, right: 20, bottom: 48 },
+        xAxis: {
+          type: "category",
+          data: j64.map(j => `${j.bench}\n${j.cfg}`),
+          axisLabel: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 10 },
+          axisLine: { lineStyle: { color: "#1e293b" } },
+        },
+        yAxis: {
+          type: "value",
+          name: "Log MB",
+          nameTextStyle: { color: "#64748b", fontSize: 10 },
+          splitLine: { lineStyle: { color: "rgba(148,163,184,0.08)" } },
+          axisLabel: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 10 },
+        },
+        series: [{
+          name: "Log Volume (MB)",
+          type: "bar",
+          barWidth: "48%",
+          data: j64.map(j => ({
+            value: j.log_mb,
+            itemStyle: {
+              borderRadius: [8, 8, 0, 0],
+              color: j.cfg === "sram"
+                ? new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "#ff3358" }, { offset: 1, color: "#881337" }])
+                : new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "#00e5ff" }, { offset: 1, color: "#0f766e" }]),
+            },
+          })),
+        }],
+      });
+    }
+
+    function renderVelChart(jobs) {
+      chartVel.setOption({
+        backgroundColor: "transparent",
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, backgroundColor: "rgba(9,13,24,0.95)", borderColor: "#1e293b", textStyle: { color: "#f1f5f9", fontFamily: "JetBrains Mono", fontSize: 11 } },
+        legend: { top: 0, textStyle: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 10.5 } },
+        grid: { top: 34, left: 48, right: 48, bottom: 68 },
+        xAxis: {
+          type: "category",
+          data: jobs.map(j => j.id),
+          axisLabel: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 9.5, rotate: 35 },
+          axisLine: { lineStyle: { color: "#1e293b" } },
+        },
+        yAxis: [
+          { type: "value", name: "ms/hr", nameTextStyle: { color: "#00e5ff", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(148,163,184,0.08)" } }, axisLabel: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 10 } },
+          { type: "value", name: "RSS GiB", nameTextStyle: { color: "#fbbf24", fontSize: 10 }, splitLine: { show: false }, axisLabel: { color: "#fbbf24", fontFamily: "JetBrains Mono", fontSize: 10 } },
+        ],
+        series: [
+          {
+            name: "Velocity (ms/hr)",
+            type: "bar",
+            yAxisIndex: 0,
+            data: jobs.map(j => ({ value: j.rate_ms_hr ?? 0, itemStyle: { color: CFG_COLORS[j.cfg], borderRadius: [5, 5, 0, 0] } })),
+          },
+          {
+            name: "RSS (GiB)",
+            type: "line",
+            yAxisIndex: 1,
+            smooth: true,
+            symbolSize: 6,
+            lineStyle: { color: "#fbbf24", width: 2 },
+            itemStyle: { color: "#fbbf24" },
+            data: jobs.map(j => j.rss_gb),
+          },
+        ],
+      });
+    }
+
+    function updateArchDiagram(job) {
+      document.getElementById("arch-focus-badge").textContent = job.id;
+      document.getElementById("svg-vtime").textContent = `VTime: ${job.vtime_ms !== null ? job.vtime_ms.toFixed(2) + " ms" : "—"}`;
+      const isSram = job.cfg === "sram";
+      const isMrt = job.cfg.startsWith("mrt");
+      document.getElementById("svg-l3-box").setAttribute("stroke", CFG_COLORS[job.cfg] || "#00e5ff");
+      document.getElementById("svg-l3-spec").textContent = isSram
+        ? "256-entry SRAM (6c R / 6c W)"
+        : isMrt
+          ? `512-entry MRT (${job.cfg === "mrt_100us" ? "100us" : "45ms"} reset)`
+          : "512-entry Uniform STT-RAM (8c/27c)";
+      document.getElementById("svg-z0").textContent = isMrt ? `Steers: ${fmtNum(job.z0_steers)}` : (isSram ? "SRAM Bank" : "Uniform");
+      document.getElementById("svg-z1").textContent = isMrt ? `Steers: ${fmtNum(job.z1_steers)}` : (isSram ? "6c Lat" : "27c Lat");
+      document.getElementById("svg-fills").textContent = isMrt
+        ? `Steers: ${fmtNum(job.z0_steers + job.z1_steers)} | Mig: ${fmtNum(job.mig_events)}`
+        : `Est. Fills: ${fmtNum(job.fills_est)}`;
+      document.getElementById("svg-lat").textContent = `Last Lat: ${job.last_latency_cyc ? job.last_latency_cyc + " cycles" : "idle / H2D"}`;
+      document.getElementById("svg-page-sz").textContent = `Page: ${job.ps.toUpperCase()}`;
+      document.getElementById("svg-rss").textContent = `RSS: ${job.rss_gb.toFixed(2)} GiB`;
+      document.getElementById("svg-phase-short").textContent = job.state;
+
+      const diag1 = isSram && job.ps === "64kb"
+        ? `${job.id}: Thrashing 256-entry L3 TLB (~400 working pages). High log volume (${job.log_mb} MB) confirms continuous PTW stalls.`
+        : job.ps === "2mb" && (job.vtime_ms || 0) < 6.5
+          ? `${job.id}: Executing 676 MB Host-to-Device DMA copy (${(job.vtime_ms || 0).toFixed(2)} / ~6.50 ms). Kernel starts automatically next.`
+          : `${job.id}: All working pages resident in 512-entry L3 TLB (~100% hit rate) at ${job.rate_ms_hr ?? "—"} ms/hr.`;
+      document.getElementById("svg-diag-1").textContent = diag1;
+      const pct45 = job.vtime_ms ? Math.min(100, (job.vtime_ms / 45.0) * 100).toFixed(1) : "0.0";
+      document.getElementById("svg-diag-3").textContent = `45ms Retention Window: ${pct45}% (${job.vtime_ms?.toFixed(2) ?? "—"} / 45.00 ms)  |  RTM Port: ${job.port ?? "—"}`;
+    }
+
+    function renderTable(jobs) {
+      const filtered = jobs.filter(j => {
+        if (tableFilter === "all") return true;
+        if (tableFilter === "mrt") return j.cfg.startsWith("mrt");
+        return j.ps === tableFilter || j.bench === tableFilter || j.cfg === tableFilter;
+      });
+      const tbody = document.getElementById("jobs-tbody");
+      tbody.innerHTML = filtered.map(j => {
+        const stCls = j.state === "RUNNING" ? "tag-running" : j.state === "DONE" ? "tag-done" : j.state === "ERROR" ? "tag-error" : "tag-other";
+        const phCls = j.phase.includes("Thrash") ? "phase-thrash" : j.phase.includes("MemCopy") ? "phase-dma" : j.phase.includes("Hit") ? "phase-hit" : "";
+        const fillsStr = j.cfg.startsWith("mrt")
+          ? `Z0:${fmtNum(j.z0_steers)} Z1:${fmtNum(j.z1_steers)}`
+          : fmtNum(j.fills_est);
+        const sel = j.id === focusedJobId ? "selected-row" : "";
+        return `
+          <tr class="${sel}" data-id="${j.id}">
+            <td><span class="cfg-${j.cfg}">${j.id}</span></td>
+            <td><span class="tag ${stCls}">${j.state}</span></td>
+            <td><span class="phase-chip ${phCls}">${j.phase}</span></td>
+            <td><strong>${j.vtime_ms !== null ? j.vtime_ms.toFixed(2) : "—"}</strong><span style="color:#64748b">${j.vsrc}</span></td>
+            <td>${j.rate_ms_hr !== null ? j.rate_ms_hr.toFixed(2) : "—"}</td>
+            <td>${fillsStr}</td>
+            <td>${j.log_mb.toFixed(1)} MB <span style="color:#64748b">(${j.log_mb_per_hr}/h)</span></td>
+            <td>${Math.round(j.pcpu)}% &middot; ${j.rss_gb.toFixed(2)}G</td>
+            <td>${j.etime}</td>
+          </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll("tr[data-id]").forEach(tr => {
+        tr.addEventListener("click", () => {
+          focusedJobId = tr.dataset.id;
+          const job = latestData.jobs.find(x => x.id === focusedJobId);
+          if (job) {
+            updateArchDiagram(job);
+            openDrawer(job);
+            renderTable(latestData.jobs);
+          }
+        });
+      });
+    }
+
+    function renderCompletedTable(jobs) {
+      const done = jobs.filter(j => j.ktime_ms !== null || j.tel);
+      const sec = document.getElementById("completed-section");
+      if (!done.length) { sec.style.display = "none"; return; }
+      sec.style.display = "block";
+      document.getElementById("done-tbody").innerHTML = done.map(j => {
+        const t = j.tel || {};
+        return `
+          <tr>
+            <td><span class="cfg-${j.cfg}">${j.id}</span></td>
+            <td><strong>${j.ktime_ms !== null ? j.ktime_ms.toFixed(3) : "—"}</strong></td>
+            <td>${t.z0_writes ?? "—"} / ${t.z1_writes ?? "—"}</td>
+            <td>${fmtNum(t.write_cycles)}</td>
+            <td>${t.migrations ?? "—"} (${t.z0_swaps ?? 0} / ${t.z1_migs ?? 0})</td>
+            <td>${t.retention_failures ?? "—"}</td>
+            <td>${t.read_stalls ?? "—"} / ${t.write_stalls ?? "—"}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    function openDrawer(job) {
+      document.getElementById("drawer-title").textContent = job.id;
+      document.getElementById("drawer-phase-badge").innerHTML = `<span class="phase-chip">${job.phase}</span> &nbsp; <span style="font-family:var(--mono);font-size:11px;color:#64748b;">PID ${job.pid ?? "—"} &middot; RTM :${job.port ?? "—"}</span>`;
+      document.getElementById("drawer-stats").innerHTML = `
+        <div class="mini-stat"><span>Live VTime</span><strong>${job.vtime_ms !== null ? job.vtime_ms.toFixed(3) + " ms (" + job.vsrc + ")" : "—"}</strong></div>
+        <div class="mini-stat"><span>Throughput</span><strong>${job.rate_ms_hr !== null ? job.rate_ms_hr.toFixed(2) + " ms/hr" : "—"}</strong></div>
+        <div class="mini-stat"><span>Log Volume</span><strong>${job.log_mb.toFixed(2)} MB (${job.log_mb_per_hr} MB/hr)</strong></div>
+        <div class="mini-stat"><span>Last Write Lat</span><strong>${job.last_latency_cyc ? job.last_latency_cyc + " cycles" : "—"}</strong></div>
+        <div class="mini-stat"><span>Fills / Z0-Z1</span><strong>${job.cfg.startsWith("mrt") ? job.z0_steers + " / " + job.z1_steers : fmtNum(job.fills_est)}</strong></div>
+        <div class="mini-stat"><span>RSS / CPU</span><strong>${job.rss_gb.toFixed(2)} GiB / ${Math.round(job.pcpu)}%</strong></div>
+      `;
+      document.getElementById("drawer-logs").textContent =
+        (job.err ? "[!] ERROR: " + job.err + "\n\n" : "") +
+        (job.recent_lines && job.recent_lines.length ? job.recent_lines.join("\n") : "No log entries written yet (DMA phase).");
+      document.getElementById("drawer-backdrop").classList.add("open");
+      document.getElementById("job-drawer").classList.add("open");
+    }
+
+    function closeDrawer() {
+      document.getElementById("drawer-backdrop").classList.remove("open");
+      document.getElementById("job-drawer").classList.remove("open");
+    }
+    document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+    document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+
+    document.querySelectorAll("#traj-filter .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#traj-filter .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        trajMode = btn.dataset.mode;
+        if (latestData) renderVTimeChart(latestData.jobs, latestData.history);
+      });
+    });
+
+    document.querySelectorAll("#table-filter .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#table-filter .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        tableFilter = btn.dataset.filter;
+        if (latestData) renderTable(latestData.jobs);
+      });
+    });
+
+    fetchTelemetry();
+    setInterval(() => {
+      countdown--;
+      if (countdown <= 0) {
+        countdown = 15;
+        fetchTelemetry();
+      }
+      document.getElementById("meta-countdown").textContent = countdown + "s";
+    }, 1000);
+  </script>
+</body>
+</html>
