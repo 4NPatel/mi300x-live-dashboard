@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AMD MI300X | 16-Way MRT STT-RAM L3 TLB Live Command Center</title>
+  <title>AMD MI300X | 32-Way MRT STT-RAM L3 TLB Live Command Center</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -324,7 +324,7 @@
       to { stroke-dashoffset: -28; }
     }
 
-    /* 16-Way Table */
+    /* 32-Way Table */
     .table-wrap {
       overflow-x: auto;
       border-radius: 14px;
@@ -505,7 +505,7 @@
             <span id="live-dot" class="pulse-dot"></span>
             <span id="live-status-text">CONNECTING TO MI300X TELEMETRY BUS...</span>
           </div>
-          <h1>MI300X 16-Way L3 TLB Research Telemetry</h1>
+          <h1>MI300X 32-Way L3 TLB Research Telemetry</h1>
           <p class="hero-sub">
             Real-time microarchitectural observability across <strong>ATAX</strong> &amp; <strong>BiCG</strong> (64 KB &amp; 2 MB pages) comparing Iso-Area 256-Entry SRAM, Uniform 10-Year STT-RAM, and Dual-Zone MRT STT-RAM (100 &mu;s vs. 45 ms reset).
           </p>
@@ -647,22 +647,24 @@
 
       <div class="card">
         <div class="panel-header">
-          <div class="panel-title">Simulation Throughput (ms/hr) &amp; Memory RSS (GiB) <span class="panel-badge">16-Way Fleet</span></div>
+          <div class="panel-title">Simulation Throughput (ms/hr) &amp; Memory RSS (GiB) <span class="panel-badge">32-Way Fleet</span></div>
         </div>
         <div id="chart-vel" class="chart-box"></div>
       </div>
     </section>
 
-    <!-- Row 3: Master 16-Way Live Telemetry Matrix -->
+    <!-- Row 3: Master 32-Way Live Telemetry Matrix -->
     <section class="card" style="margin-bottom:20px;">
       <div class="panel-header">
-        <div class="panel-title">16-Way Simulation Control Matrix <span class="panel-badge">Click row for live log tail</span></div>
+        <div class="panel-title">32-Way Simulation Control Matrix <span class="panel-badge">Click row for live log tail</span></div>
         <div class="seg-group" id="table-filter">
-          <button class="seg-btn active" data-filter="all">All (16)</button>
+          <button class="seg-btn active" data-filter="all">All (32)</button>
           <button class="seg-btn" data-filter="64kb">64 KB</button>
           <button class="seg-btn" data-filter="2mb">2 MB</button>
           <button class="seg-btn" data-filter="atax">ATAX</button>
           <button class="seg-btn" data-filter="bicg">BiCG</button>
+          <button class="seg-btn" data-filter="kmeans">K-Means</button>
+          <button class="seg-btn" data-filter="polybench_mvt">MVT</button>
           <button class="seg-btn" data-filter="sram">SRAM</button>
           <button class="seg-btn" data-filter="mrt">MRT</button>
         </div>
@@ -850,7 +852,7 @@
         document.getElementById("live-status-text").textContent = `LAST TELEMETRY SYNC ${Math.round(ageSec / 60)}m AGO`;
       } else {
         dot.className = "pulse-dot";
-        document.getElementById("live-status-text").textContent = `LIVE STREAM ACTIVE \u2022 ${summary.running}/16 SIMULATIONS EXECUTING`;
+        document.getElementById("live-status-text").textContent = `LIVE STREAM ACTIVE \u2022 ${summary.running}/${summary.total} SIMULATIONS EXECUTING${summary.calibrating ? ` (CAL: ${summary.calibrating})` : ""}`;
       }
 
       document.getElementById("meta-host").textContent = host.hostname;
@@ -866,7 +868,7 @@
       document.getElementById("bar-cpu").style.width = `${Math.min(100, (host.load_1m / host.cpu_count) * 100)}%`;
 
       document.getElementById("kpi-ram").textContent = `${host.ram_used_gib} / ${host.ram_total_gib}G`;
-      document.getElementById("kpi-rss").textContent = `16-Sim RSS: ${summary.total_rss_gib} GiB`;
+      document.getElementById("kpi-rss").textContent = `${summary.total}-Sim RSS: ${summary.total_rss_gib} GiB`;
       document.getElementById("bar-ram").style.width = `${Math.min(100, (host.ram_used_gib / Math.max(host.ram_total_gib, 1)) * 100)}%`;
 
       document.getElementById("kpi-disk").textContent = `${host.disk_free_gb} GB Free`;
@@ -911,7 +913,7 @@
         showSymbol: history.length < 5,
         lineStyle: {
           width: j.cfg === "sram" ? 2.8 : 2,
-          type: j.bench === "bicg" ? "dashed" : "solid",
+          type: ({ atax: "solid", bicg: "dashed", kmeans: "dotted", polybench_mvt: [6, 3, 2, 3] }[j.bench] || "solid"),
           color: CFG_COLORS[j.cfg],
         },
         itemStyle: { color: CFG_COLORS[j.cfg] },
@@ -937,7 +939,7 @@
         grid: { top: 24, left: 54, right: 20, bottom: 48 },
         xAxis: {
           type: "category",
-          data: j64.map(j => `${j.bench}\n${j.cfg}`),
+          data: j64.map(j => `${j.bench.replace("polybench_", "")}\n${j.cfg}`),
           axisLabel: { color: "#94a3b8", fontFamily: "JetBrains Mono", fontSize: 10 },
           axisLine: { lineStyle: { color: "#1e293b" } },
         },
